@@ -70,3 +70,4 @@
 - CCUsageStats/CCUsageStats/Tray/MenuViewModel.swift — no `deinit` removing the distributed-notification observers if released without `stop()` (Gemini, out of scope).
 - CCUsageStats/CCUsageStats/Update/UpdateChecker.swift (`announce`, `announcing == nil` guard) — if a check's post is still in flight when the unlock wait ends, the unlock returns without marking the day, so a later unlock that day can post a second banner (Fable P2, v0.24.3).
 - CCUsageStats/CCUsageStats/Update/UpdateChecker.swift (`stop`) — leaves `postedSinceUnlock` and `remindAfterCheck` set across a restart (Fable, out of scope).
+- Gemini: the sign-in hint (Gemini/GeminiUsage.swift `GeminiCLI.read`) fires only when `agy` is still waiting at the 30 s timeout; an `agy` that printed "Authentication required" and exited by itself would show "Unexpected answer" with a cut-off URL (Fable P2, v0.24.4; not reachable with agy 1.6.3's timings).
