@@ -198,6 +198,13 @@ nonisolated enum GeminiCLI {
     /// quota. `--disable-slash-commands` would turn it into a prompt.
     static let usageArguments = ["-p", "/usage", "--output-format", "json"]
 
+    /// Without a usable sign-in — signed out, or an expired token that takes
+    /// over 15 s to refresh — `agy -p` opens Google's login page in the
+    /// browser, for a process nobody can see or paste the code into. It has no
+    /// flag against that, but in an SSH session it only prints the URL
+    /// (undocumented; seen in agy 1.6.3). The saved sign-in still works.
+    static let noBrowserEnvironment = ["SSH_CONNECTION": "127.0.0.1 0 127.0.0.1 22"]
+
     static func findCLI(home: String, isExecutable: (String) -> Bool, shellLookup: () -> String?) -> String? {
         let installed = ["/opt/homebrew/bin/agy", "/usr/local/bin/agy", "\(home)/.local/bin/agy"]
         if let hit = installed.first(where: isExecutable) { return hit }
@@ -218,14 +225,16 @@ nonisolated enum GeminiCLI {
 
     /// One read. Blocking — the monitor calls it off the main actor.
     static func liveRead() -> Result<GeminiSnapshot, GeminiReadError> {
-        read(find: liveFindCLI,
-             run: { try ClaudeMCPRegistration.liveRun($0, $1, timeout: timeout) },
-             now: { Int64(Date().timeIntervalSince1970) })
+        read(find: liveFindCLI, now: { Int64(Date().timeIntervalSince1970) })
+    }
+
+    static func liveRun(_ cli: String, _ args: [String]) throws -> (status: Int32, output: String) {
+        try ClaudeMCPRegistration.liveRun(cli, args, timeout: timeout, extraEnvironment: noBrowserEnvironment)
     }
 
     static func read(
         find: () -> String?,
-        run: (String, [String]) throws -> (status: Int32, output: String),
+        run: (String, [String]) throws -> (status: Int32, output: String) = liveRun,
         now: () -> Int64
     ) -> Result<GeminiSnapshot, GeminiReadError> {
         guard let cli = find() else {
@@ -240,6 +249,10 @@ nonisolated enum GeminiCLI {
         // liveRun's timeout: agy was terminated, and what it printed then
         // ("context canceled") says nothing about why.
         if ran.status == -1 {
+            if ran.output.contains("Authentication required") {
+                return .failure(GeminiReadError(
+                    message: "agy couldn't use its saved sign-in. If this doesn't clear by the next read, run `agy login` in a terminal."))
+            }
             return .failure(GeminiReadError(
                 message: "agy didn't answer within \(Int(timeout)) seconds. Is its network access blocked (e.g. by a firewall)?"))
         }

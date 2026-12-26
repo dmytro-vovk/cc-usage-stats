@@ -242,6 +242,34 @@ final class GeminiUsageTests: XCTestCase {
         XCTAssertEqual(r, .failure(GeminiReadError(message: "agy exited 1: /usage failed: not signed in")))
     }
 
+    /// Signed out, or with a slow token refresh, agy opens its login page in
+    /// the browser unless it believes it is in an SSH session.
+    func testABackgroundReadTellsAgyThereIsNoBrowser() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("agy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fake = dir.appendingPathComponent("agy")
+        let script = """
+        #!/bin/sh
+        [ "$SSH_CONNECTION" = "127.0.0.1 0 127.0.0.1 22" ] || { echo '{"status":"ERROR","error":"opened a browser"}'; exit 1; }
+        [ -n "$HOME" ] || { echo '{"status":"ERROR","error":"environment lost"}'; exit 1; }
+        echo '\(usageLine)'
+        """
+        try script.write(to: fake, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
+        let r = GeminiCLI.read(find: { fake.path }, now: { 7 })
+        XCTAssertEqual(try r.get().buckets.map(\.usedPercent), [50])
+    }
+
+    /// With no browser opened, the message is the only sign of a lost login.
+    func testReadSaysWhenAgyWaitedForASignIn() {
+        let r = GeminiCLI.read(find: { "/x/agy" }, run: { _, _ in
+            (-1, "timed out after 30s: Authentication required. Please visit the URL to log in:\n  https://accounts.google.com/x")
+        }, now: { 7 })
+        XCTAssertEqual(r, .failure(GeminiReadError(
+            message: "agy couldn't use its saved sign-in. If this doesn't clear by the next read, run `agy login` in a terminal.")))
+    }
+
     func testUsageArgumentsDoNotDisableSlashCommands() {
         XCTAssertEqual(GeminiCLI.usageArguments, ["-p", "/usage", "--output-format", "json"])
     }

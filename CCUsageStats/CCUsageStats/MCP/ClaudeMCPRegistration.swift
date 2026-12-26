@@ -198,7 +198,9 @@ nonisolated enum ClaudeMCPRegistration {
     /// so a chatty child can't block on a full pipe, and on timeout the
     /// child is killed (TERM, then KILL) and we stop waiting for EOF — a
     /// grandchild holding the pipe open must not hang Settings.
-    static func liveRun(_ cli: String, _ args: [String], timeout: TimeInterval = 30) throws -> (status: Int32, output: String) {
+    /// `extraEnvironment` is added to what the child inherits.
+    static func liveRun(_ cli: String, _ args: [String], timeout: TimeInterval = 30,
+                        extraEnvironment: [String: String] = [:]) throws -> (status: Int32, output: String) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: cli)
         p.arguments = args
@@ -206,6 +208,7 @@ nonisolated enum ClaudeMCPRegistration {
         // Not for the login shell itself: that is how its PATH is asked.
         environment["PATH"] = childPATH(cli: cli, inherited: environment["PATH"],
                                         loginShell: cli == loginShell ? nil : loginShellPATH)
+        environment.merge(extraEnvironment) { _, extra in extra }
         p.environment = environment
         let pipe = Pipe()
         p.standardOutput = pipe

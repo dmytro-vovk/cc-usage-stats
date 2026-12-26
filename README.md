@@ -487,7 +487,8 @@ For Gemini used as an agent through Google's **Antigravity CLI** (`agy`).
   `/usr/local/bin`, `~/.local/bin`, then your login shell's `PATH`. If it
   can't be found or answers with an error (not signed in, say), that
   message is shown in Settings and the dropdown, and the last good
-  reading stays up with its age.
+  reading stays up with its age. A read never opens `agy`'s login page in
+  your browser; to sign in again, run `agy login` in a terminal.
 - **AI credits** (`agy`'s `/credits`) are not shown.
 
 ### Usage MCP server
